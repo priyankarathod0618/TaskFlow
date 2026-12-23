@@ -21,7 +21,8 @@ import {
   Plus,
   LogOut,
   PanelLeftClose,
-  X
+  X,
+  UserRound
 } from 'lucide-react';
 import Avatar from '../common/Avatar';
 
@@ -353,6 +354,17 @@ export default function WorkspaceLayout({
         </div>
 
         <div className="side-bottom">
+          <button
+            className={`side-link ${
+              page === 'Profile' ? 'active' : ''
+            }`}
+            onClick={() => setPage('Profile')}
+            title="My Profile"
+          >
+            <UserRound size={18} />
+            {!collapsed && <span>My Profile</span>}
+          </button>
+
           <button
             className={`side-link ${
               page === 'Settings' ? 'active' : ''

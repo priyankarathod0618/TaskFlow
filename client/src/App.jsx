@@ -15,7 +15,7 @@ import { TimeLogsPage, TimesheetsPage } from './pages/workspace/TimeTrackingPage
 import Modal from './components/common/Modal';
 import TaskModal from './components/tasks/TaskModal';
 import {api} from './services/api';
-
+import ProfilePage from './pages/workspace/ProfilePage';
 function AppInner(){
  const {user,loading,signIn,signUp,signOut}=useAuth();
  const [screen,setScreen]=useState('marketing'),[authMode,setAuthMode]=useState('login'),[page,setPage]=useState('Overview'),[project,setProject]=useState(null),[task,setTask]=useState(null),[taskModal,setTaskModal]=useState(false),[projectModal,setProjectModal]=useState(false),[resourceModal,setResourceModal]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -44,7 +44,8 @@ function AppInner(){
  else if(page==='Time logs')content=<TimeLogsPage onCreate={()=>setResourceModal('Time logs')}/>;
  else if(page==='Timesheets')content=<TimesheetsPage/>;
  else if(page==='Approvals')content=<TimesheetsPage approvals/>;
- else content=<GenericPages page={page} onCreate={()=>setResourceModal(page)}/>;
+else if(page==='Profile')content=<ProfilePage/>;
+else content=<GenericPages page={page} onCreate={()=>setResourceModal(page)}/>;
 
  return <WorkspaceLayout user={user} page={project?project.name:page} setPage={p=>{setProject(null);setPage(p);}} onSignOut={leave} onCreateProject={()=>setProjectModal(true)}>{content}
  {taskModal&&<TaskModal projects={[]} task={task} onClose={()=>{setTaskModal(false);setTask(null);}} onSave={saveTask}/>}

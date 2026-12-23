@@ -6,16 +6,21 @@ export function getToken() {
 }
 
 export async function api(path, options = {}) {
+  const isFormData = options.body instanceof FormData;
+
   const headers = {
-    'Content-Type': 'application/json',
+    ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(options.headers || {})
   };
 
   if (getToken()) {
     headers.Authorization = `Bearer ${getToken()}`;
   }
+
   const workspaceId = localStorage.getItem('tf_workspace_id');
-  if (workspaceId) headers['X-Workspace-Id'] = workspaceId;
+  if (workspaceId) {
+    headers['X-Workspace-Id'] = workspaceId;
+  }
 
   const response = await fetch(`${BASE}${path}`, {
     ...options,

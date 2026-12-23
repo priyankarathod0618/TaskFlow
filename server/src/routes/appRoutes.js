@@ -7,6 +7,9 @@ import {
 } from '../middleware/workspace.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+import * as profile from '../controllers/profileController.js';
+import * as avatar from '../controllers/avatarController.js';
+import upload from '../middleware/upload.js';
 import * as projects from '../controllers/projectController.js';
 import * as tasks from '../controllers/taskController.js';
 import * as resources from '../controllers/resourceController.js';
@@ -18,6 +21,8 @@ import { WORKSPACE_ROLE_GROUPS } from '../utils/workspacePermissions.js';
 
 const router = Router();
 
+router.use(requireAuth, attachWorkspace);
+
 const managers = requireWorkspaceRole(
   ...WORKSPACE_ROLE_GROUPS.managers
 );
@@ -26,8 +31,17 @@ const contributors = requireWorkspaceRole(
   ...WORKSPACE_ROLE_GROUPS.contributors
 );
 
-router.use(requireAuth, attachWorkspace);
+// Personal profile
+router.get('/profile/me', asyncHandler(profile.getMyProfile));
+router.patch('/profile/me', asyncHandler(profile.updateMyProfile));
 
+router.post(
+  '/profile/avatar',
+  upload.single('avatar'),
+  avatar.uploadAvatar
+);
+
+// Dashboard and activity
 router.get('/dashboard', asyncHandler(resources.dashboard));
 router.get('/activity', asyncHandler(resources.listActivity));
 
