@@ -37,6 +37,10 @@ export default function ProfilePage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState('');
+
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -54,6 +58,23 @@ export default function ProfilePage() {
     }
 
     loadProfile();
+  }, []);
+
+  useEffect(() => {
+    async function loadTaskStats() {
+      try {
+        const data = await api('/profile/task-stats');
+        setStats(data.stats);
+      } catch (err) {
+        setStatsError(
+          err.message || 'Could not load task statistics.'
+        );
+      } finally {
+        setStatsLoading(false);
+      }
+    }
+
+    loadTaskStats();
   }, []);
 
   useEffect(() => {
@@ -90,7 +111,11 @@ export default function ProfilePage() {
     setError('');
     setSuccess('');
 
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp'
+    ];
 
     if (!allowedTypes.includes(file.type)) {
       setError('Please select a JPG, PNG, or WebP image.');
@@ -203,6 +228,41 @@ export default function ProfilePage() {
 
   const displayedAvatar = preview || profile.avatarUrl;
 
+  const statCards = stats
+    ? [
+        {
+          label: 'Total tasks',
+          value: stats.totalTasks,
+          className: 'total'
+        },
+        {
+          label: 'Completed',
+          value: stats.completedTasks,
+          className: 'completed'
+        },
+        {
+          label: 'In progress',
+          value: stats.inProgressTasks,
+          className: 'progress'
+        },
+        {
+          label: 'Pending',
+          value: stats.pendingTasks,
+          className: 'pending'
+        },
+        {
+          label: 'Overdue',
+          value: stats.overdueTasks,
+          className: 'overdue'
+        },
+        {
+          label: 'Completion rate',
+          value: `${stats.completionRate}%`,
+          className: 'rate'
+        }
+      ]
+    : [];
+
   return (
     <section className="profile-page">
       <div className="page-heading">
@@ -228,6 +288,36 @@ export default function ProfilePage() {
 
       {error && <div className="profile-alert error">{error}</div>}
       {success && <div className="profile-alert success">{success}</div>}
+
+      <section className="profile-stats-section">
+        <div className="profile-section-heading">
+          <div>
+            <h2>Work overview</h2>
+            <p>Your task progress in this workspace.</p>
+          </div>
+        </div>
+
+        {statsLoading ? (
+          <div className="profile-stats-message">
+            <LoaderCircle size={17} className="profile-spinner" />
+            Loading task statistics...
+          </div>
+        ) : statsError ? (
+          <div className="profile-alert error">{statsError}</div>
+        ) : stats ? (
+          <div className="profile-stats-grid">
+            {statCards.map(card => (
+              <article
+                key={card.className}
+                className={`profile-stat-card ${card.className}`}
+              >
+                <span>{card.label}</span>
+                <strong>{card.value}</strong>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
 
       <div className="profile-layout">
         <section className="profile-card profile-identity">

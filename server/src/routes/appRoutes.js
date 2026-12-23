@@ -34,7 +34,10 @@ const contributors = requireWorkspaceRole(
 // Personal profile
 router.get('/profile/me', asyncHandler(profile.getMyProfile));
 router.patch('/profile/me', asyncHandler(profile.updateMyProfile));
-
+router.get(
+  '/profile/task-stats',
+  asyncHandler(profile.getMyTaskStats)
+);
 router.post(
   '/profile/avatar',
   upload.single('avatar'),

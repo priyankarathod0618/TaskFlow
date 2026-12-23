@@ -1,4 +1,6 @@
+
 import { z } from 'zod';
+import { Task } from '../models/Task.js';
 
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -63,5 +65,62 @@ export async function updateMyProfile(req, res) {
   res.json({
     message: 'Profile updated successfully.',
     profile: publicProfile(req.user)
+  });
+}
+
+export async function getMyTaskStats(req, res) {
+  const userId = req.user._id;
+  const workspaceId = req.workspace._id;
+  const now = new Date();
+
+  const baseFilter = {
+    workspace: workspaceId,
+    assignee: userId
+  };
+
+  const [
+    totalTasks,
+    completedTasks,
+    inProgressTasks,
+    pendingTasks,
+    overdueTasks
+  ] = await Promise.all([
+    Task.countDocuments(baseFilter),
+
+    Task.countDocuments({
+      ...baseFilter,
+      status: 'Done'
+    }),
+
+    Task.countDocuments({
+      ...baseFilter,
+      status: { $in: ['In progress', 'In review'] }
+    }),
+
+    Task.countDocuments({
+      ...baseFilter,
+      status: { $in: ['Backlog', 'To do'] }
+    }),
+
+    Task.countDocuments({
+      ...baseFilter,
+      dueDate: { $lt: now, $ne: null },
+      status: { $ne: 'Done' }
+    })
+  ]);
+
+  const completionRate = totalTasks === 0
+    ? 0
+    : Math.round((completedTasks / totalTasks) * 100);
+
+  res.json({
+    stats: {
+      totalTasks,
+      completedTasks,
+      inProgressTasks,
+      pendingTasks,
+      overdueTasks,
+      completionRate
+    }
   });
 }
