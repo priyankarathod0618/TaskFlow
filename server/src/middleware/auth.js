@@ -37,10 +37,16 @@ export async function requireAuth(req, res, next) {
       });
     }
 
-    // Tokens issued before a password reset are no longer accepted.
     if ((payload.ver ?? 0) !== (user.tokenVersion ?? 0)) {
       return res.status(401).json({
         message: 'Your session has expired. Please sign in again.'
+      });
+    }
+
+    if (user.isDeactivated) {
+      return res.status(403).json({
+        code: 'ACCOUNT_DEACTIVATED',
+        message: 'Your account is deactivated. Reactivate it to continue.'
       });
     }
 

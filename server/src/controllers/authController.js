@@ -102,9 +102,16 @@ export async function login(req, res) {
     });
   }
 
+  if (user.isDeactivated) {
+    return res.status(403).json({
+      code: 'ACCOUNT_DEACTIVATED',
+      message: 'This account is deactivated. Reactivate it to sign in.'
+    });
+  }
+
   await ensureWorkspace(user);
 
-  res.json({
+  return res.json({
     token: issue(user),
     user: {
       id: user._id,
@@ -114,13 +121,62 @@ export async function login(req, res) {
   });
 }
 
+export async function reactivateAccount(req, res) {
+  const input = loginSchema.parse(req.body || {});
+
+  const user = await User.findOne({
+    email: input.email.toLowerCase()
+  }).select('+passwordHash');
+
+  if (
+    !user ||
+    !(await bcrypt.compare(input.password, user.passwordHash))
+  ) {
+    return res.status(401).json({
+      message: 'Email or password is incorrect.'
+    });
+  }
+
+  if (!user.isDeactivated) {
+    return res.status(400).json({
+      message: 'This account is not deactivated.'
+    });
+  }
+
+  user.isDeactivated = false;
+  user.deactivatedAt = null;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+
+  await user.save();
+  await ensureWorkspace(user);
+
+  return res.json({
+    token: issue(user),
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email
+    },
+    message: 'Your account has been reactivated.'
+  });
+}
+
 export async function me(req, res) {
-  res.json({
+  const createdAt =
+    req.user.createdAt || req.user._id.getTimestamp();
+
+  return res.json({
     user: {
       id: req.user._id,
       name: req.user.name,
       email: req.user.email,
-      title: req.user.title
+      title: req.user.title || 'Workspace member',
+      bio: req.user.bio || '',
+      location: req.user.location || '',
+      website: req.user.website || '',
+      avatarUrl: req.user.avatarUrl || '',
+      avatarColor: req.user.avatarColor || '#5b6ee1',
+      createdAt: createdAt.toISOString()
     }
   });
 }

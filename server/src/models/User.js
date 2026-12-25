@@ -36,6 +36,14 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+    isDeactivated: {
+    type: Boolean,
+    default: false
+  },
+  deactivatedAt: {
+    type: Date,
+    default: null
+  },
   avatarColor: {
     type: String,
     default: '#5b6ee1'

@@ -25,7 +25,14 @@ import { api } from './services/api';
 import ProfilePage from './pages/workspace/ProfilePage';
 
 function AppInner() {
-  const { user, loading, signIn, signUp, signOut } = useAuth();
+  const {
+  user,
+  loading,
+  signIn,
+  signUp,
+  reactivate,
+  signOut
+} = useAuth();
 
   const [screen, setScreen] = useState(() =>
     window.location.pathname === '/reset-password'
@@ -62,6 +69,17 @@ function AppInner() {
       setBusy(false);
     }
   }
+  async function submitReactivation(form) {
+  setBusy(true);
+
+  try {
+    await reactivate(form.email, form.password);
+    setScreen('workspace');
+    setPage('Overview');
+  } finally {
+    setBusy(false);
+  }
+}
 
   function enterAuth(mode) {
     setAuthMode(mode);
@@ -154,20 +172,21 @@ function AppInner() {
   if (!user && screen === 'auth') {
     return (
       <AuthPage
-        mode={authMode}
-        onMode={mode => {
-          setAuthMode(mode);
-          setError('');
-        }}
-        onSubmit={submitAuth}
-        onBack={() => setScreen('marketing')}
-        onForgotPassword={() => {
-          setError('');
-          setScreen('forgot-password');
-        }}
-        error={error}
-        busy={busy}
-      />
+  mode={authMode}
+  onMode={mode => {
+    setAuthMode(mode);
+    setError('');
+  }}
+  onSubmit={submitAuth}
+  onReactivate={submitReactivation}
+  onBack={() => setScreen('marketing')}
+  onForgotPassword={() => {
+    setError('');
+    setScreen('forgot-password');
+  }}
+  error={error}
+  busy={busy}
+/>
     );
   }
 
