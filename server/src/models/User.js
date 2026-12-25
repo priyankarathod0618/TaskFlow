@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema({
@@ -20,6 +21,20 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
     select: false
+  },
+  passwordResetTokenHash: {
+    type: String,
+    default: null,
+    select: false
+  },
+  passwordResetExpires: {
+    type: Date,
+    default: null,
+    select: false
+  },
+  tokenVersion: {
+    type: Number,
+    default: 0
   },
   avatarColor: {
     type: String,

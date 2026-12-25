@@ -554,3 +554,12 @@
     padding: 16px;
   }
 }
+.success-banner {
+  background: #eaf8ef;
+  color: #287a48;
+  border: 1px solid #ccebd6;
+  padding: 11px 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin: 12px 0;
+}
