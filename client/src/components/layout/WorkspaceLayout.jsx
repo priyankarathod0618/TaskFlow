@@ -277,6 +277,7 @@ export default function WorkspaceLayout({
           <button
             className="side-collapse"
             onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             <PanelLeftClose size={17} />
           </button>
@@ -345,7 +346,6 @@ export default function WorkspaceLayout({
                   title={label}
                 >
                   <Icon size={18} />
-
                   {!collapsed && <span>{label}</span>}
                 </button>
               ))}
@@ -370,28 +370,31 @@ export default function WorkspaceLayout({
               page === 'Settings' ? 'active' : ''
             }`}
             onClick={() => setPage('Settings')}
+            title="Settings"
           >
             <Settings size={18} />
             {!collapsed && <span>Settings</span>}
+          </button>
+
+          <button
+            type="button"
+            className="side-link logout-link"
+            onClick={onSignOut}
+            title="Logout"
+            aria-label="Logout"
+          >
+            <LogOut size={18} />
+            {!collapsed && <span>Logout</span>}
           </button>
 
           <div className="user-card">
             <Avatar name={user?.name || 'User'} />
 
             {!collapsed && (
-              <>
-                <span>
-                  <b>{user?.name}</b>
-                  <small>{user?.email}</small>
-                </span>
-
-                <button
-                  className="icon-btn"
-                  onClick={onSignOut}
-                >
-                  <LogOut size={16} />
-                </button>
-              </>
+              <span>
+                <b>{user?.name}</b>
+                <small>{user?.email}</small>
+              </span>
             )}
           </div>
         </div>
@@ -544,9 +547,7 @@ export default function WorkspaceLayout({
               {searchResults.map((item, i) => (
                 <button
                   className="global-search-result"
-                  key={`${
-                    item._kind
-                  }-${item._id || item.id || i}`}
+                  key={`${item._kind}-${item._id || item.id || i}`}
                   onClick={() => {
                     setPage(item._kind);
                     setSearchOpen(false);

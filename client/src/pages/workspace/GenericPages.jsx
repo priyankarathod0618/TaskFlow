@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { shortDate } from '../../utils/format';
-
+import AccountSettingsPage from './AccountSettingsPage';
 const config = {
   Issues: { eyebrow: 'QUALITY & RISK', title: 'Issues', desc: 'Capture blockers, track severity and move resolution forward.', icon: AlertCircle },
   Milestones: { eyebrow: 'DELIVERY PLAN', title: 'Milestones & phases', desc: 'Make important checkpoints visible across your projects.', icon: Flag },
@@ -237,8 +237,12 @@ export default function GenericPages({ page, onCreate }) {
     status: x.status || x.severity || x.type || '',
     hours: x.hours
   }));
+if (page === 'Settings') {
+    return <AccountSettingsPage />;
+  }
 
   return (
+    
     <>
       <div className="page-heading">
         <div>

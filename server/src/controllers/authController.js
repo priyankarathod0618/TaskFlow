@@ -27,8 +27,10 @@ const resetPasswordSchema = z.object({
   password: z.string().min(8).max(100)
 });
 
-const forgotPasswordMessage =
-  'If an account exists with that email, a password reset link has been sent.';
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(100),
+  newPassword: z.string().min(8).max(100)
+});
 
 function issue(user) {
   return jwt.sign(
@@ -42,10 +44,6 @@ function issue(user) {
       expiresIn: '7d'
     }
   );
-}
-
-function hashResetToken(token) {
-  return createHash('sha256').update(token).digest('hex');
 }
 
 export async function register(req, res) {
@@ -95,7 +93,10 @@ export async function login(req, res) {
     email: input.email.toLowerCase()
   }).select('+passwordHash');
 
-  if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+  if (
+    !user ||
+    !(await bcrypt.compare(input.password, user.passwordHash))
+  ) {
     return res.status(401).json({
       message: 'Email or password is incorrect.'
     });
@@ -113,80 +114,87 @@ export async function login(req, res) {
   });
 }
 
+export async function me(req, res) {
+  res.json({
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+      title: req.user.title
+    }
+  });
+}
+
 export async function forgotPassword(req, res) {
   const input = forgotPasswordSchema.parse(req.body || {});
   const email = input.email.toLowerCase();
 
+  const genericMessage =
+    'If an account exists with this email, a password reset link will be sent.';
+
   const user = await User.findOne({ email });
 
   if (!user) {
-    return res.json({ message: forgotPasswordMessage });
+    return res.json({ message: genericMessage });
   }
 
   const token = randomBytes(32).toString('hex');
 
-  user.passwordResetTokenHash = hashResetToken(token);
+  user.passwordResetTokenHash = createHash('sha256')
+    .update(token)
+    .digest('hex');
+
   user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
 
   await user.save();
 
   try {
-    if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM || !process.env.CLIENT_URL) {
-      throw new Error('Password recovery email configuration is incomplete.');
-    }
-
     const resend = new Resend(process.env.RESEND_API_KEY);
+    const resetUrl =
+      `${process.env.CLIENT_URL}/reset-password?token=${token}`;
 
-    const resetUrl = new URL(
-      '/reset-password',
-      process.env.CLIENT_URL.split(',')[0].trim()
-    );
-
-    resetUrl.searchParams.set('token', token);
-
-    const { error } = await resend.emails.send({
+    await resend.emails.send({
       from: process.env.EMAIL_FROM,
       to: user.email,
       subject: 'Reset your TaskFlow Pro password',
       html: `
-        <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px">
+        <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto">
           <h2>Reset your password</h2>
           <p>We received a request to reset your TaskFlow Pro password.</p>
           <p>
-            <a href="${resetUrl.toString()}"
-              style="display:inline-block;padding:12px 20px;background:#5b6ee1;color:white;text-decoration:none;border-radius:6px">
+            <a href="${resetUrl}"
+               style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px">
               Reset password
             </a>
           </p>
-          <p>This link expires in 15 minutes and can only be used once.</p>
-          <p>If you didn't request this, you can safely ignore this email.</p>
+          <p>This link expires in 15 minutes.</p>
+          <p>If you did not request this, you can ignore this email.</p>
         </div>
       `,
-      text: `Reset your TaskFlow Pro password using this link: ${resetUrl.toString()}. This link expires in 15 minutes and can only be used once.`
+      text: `Reset your TaskFlow Pro password using this link: ${resetUrl}. This link expires in 15 minutes.`
     });
-
-    if (error) {
-      throw new Error(error.message || 'Email delivery failed.');
-    }
   } catch (error) {
     user.passwordResetTokenHash = null;
     user.passwordResetExpires = null;
     await user.save();
 
-    console.error('Password recovery email delivery failed:', error.message);
+    console.error('Password reset email delivery failed.');
   }
 
-  return res.json({ message: forgotPasswordMessage });
+  return res.json({ message: genericMessage });
 }
 
 export async function resetPassword(req, res) {
   const input = resetPasswordSchema.parse(req.body || {});
-  const tokenHash = hashResetToken(input.token);
+
+  const tokenHash = createHash('sha256')
+    .update(input.token)
+    .digest('hex');
 
   const user = await User.findOne({
     passwordResetTokenHash: tokenHash,
     passwordResetExpires: { $gt: new Date() }
-  });
+  }).select('+passwordResetTokenHash +passwordResetExpires +passwordHash');
 
   if (!user) {
     return res.status(400).json({
@@ -202,23 +210,37 @@ export async function resetPassword(req, res) {
   await user.save();
 
   return res.json({
-    message: 'Your password has been reset successfully. Please sign in.'
+    message: 'Password reset successfully. Please sign in again.'
   });
 }
 
-export async function me(req, res) {
-  res.json({
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      title: req.user.title || 'Workspace member',
-      bio: req.user.bio || '',
-      location: req.user.location || '',
-      website: req.user.website || '',
-      avatarUrl: req.user.avatarUrl || '',
-      avatarColor: req.user.avatarColor || '#5b6ee1',
-      createdAt: req.user.createdAt
-    }
+export async function changePassword(req, res) {
+  const input = changePasswordSchema.parse(req.body || {});
+
+  const user = await User.findById(req.user._id)
+    .select('+passwordHash');
+
+  if (
+    !user ||
+    !(await bcrypt.compare(input.currentPassword, user.passwordHash))
+  ) {
+    return res.status(400).json({
+      message: 'Current password is incorrect.'
+    });
+  }
+
+  if (input.currentPassword === input.newPassword) {
+    return res.status(400).json({
+      message: 'New password must be different from your current password.'
+    });
+  }
+
+  user.passwordHash = await bcrypt.hash(input.newPassword, 12);
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+
+  await user.save();
+
+  return res.json({
+    message: 'Password changed successfully. Please sign in again.'
   });
 }
