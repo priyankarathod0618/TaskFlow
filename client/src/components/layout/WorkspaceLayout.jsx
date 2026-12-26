@@ -21,9 +21,10 @@ import {
   Plus,
   LogOut,
   PanelLeftClose,
+  PanelLeftOpen,
   X,
   UserRound
-} from 'lucide-react';
+} from 'lucide-react'; 
 import Avatar from '../common/Avatar';
 
 const nav = [
@@ -275,12 +276,17 @@ export default function WorkspaceLayout({
           )}
 
           <button
-            className="side-collapse"
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            <PanelLeftClose size={17} />
-          </button>
+  className="side-collapse"
+  onClick={() => setCollapsed(!collapsed)}
+  aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+  title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+>
+  {collapsed ? (
+    <PanelLeftOpen size={17} />
+  ) : (
+    <PanelLeftClose size={17} />
+  )}
+</button>
         </div>
 
         <div className="workspace-switch">
