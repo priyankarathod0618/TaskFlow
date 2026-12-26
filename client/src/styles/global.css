@@ -1402,3 +1402,37 @@
     gap: 6px;
   }
 }
+
+.auth-password-field {
+  position: relative;
+  width: 100%;
+}
+
+.auth-password-field input {
+  width: 100%;
+  padding-right: 46px;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #849092;
+  padding: 5px;
+  cursor: pointer;
+}
+
+.auth-password-toggle:hover {
+  color: #5e59d5;
+}
+
+.auth-password-toggle:focus-visible {
+  outline: 2px solid #5e59d5;
+  outline-offset: 2px;
+  border-radius: 5px;
+}

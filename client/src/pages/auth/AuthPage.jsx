@@ -1,6 +1,33 @@
 
 import { useState } from 'react';
-import { CheckSquare, ArrowLeft } from 'lucide-react';
+import { CheckSquare, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+
+function PasswordInput({ value, onChange, placeholder, minLength }) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="auth-password-field">
+      <input
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        minLength={minLength}
+        required
+      />
+
+      <button
+        type="button"
+        className="auth-password-toggle"
+        onClick={() => setVisible(current => !current)}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        title={visible ? 'Hide password' : 'Show password'}
+      >
+        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </div>
+  );
+}
 
 export default function AuthPage({
   mode,
@@ -58,7 +85,13 @@ export default function AuthPage({
         <span className="auth-logo"><CheckSquare size={27} /></span>
         <p className="eyebrow">YOUR WORK, IN GOOD ORDER</p>
 
-        <h1>{showReactivate ? 'Reactivate your account' : mode === 'signup' ? 'Create your workspace' : 'Welcome back'}</h1>
+        <h1>
+          {showReactivate
+            ? 'Reactivate your account'
+            : mode === 'signup'
+              ? 'Create your workspace'
+              : 'Welcome back'}
+        </h1>
 
         <p className="auth-sub">
           {showReactivate
@@ -91,12 +124,10 @@ export default function AuthPage({
 
             <label>
               Password
-              <input
-                type="password"
+              <PasswordInput
                 value={reactivatePassword}
                 onChange={event => setReactivatePassword(event.target.value)}
                 placeholder="Your password"
-                required
               />
             </label>
 
@@ -158,13 +189,11 @@ export default function AuthPage({
 
               <label>
                 Password
-                <input
-                  type="password"
+                <PasswordInput
                   value={password}
                   onChange={event => setPassword(event.target.value)}
                   placeholder="At least 8 characters"
-                  minLength="8"
-                  required
+                  minLength={8}
                 />
               </label>
 
