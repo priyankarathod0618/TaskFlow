@@ -36,6 +36,14 @@ function uploadImage(file) {
   });
 }
 
+async function deleteUploadedImages(images) {
+  await Promise.allSettled(
+    images.map(image =>
+      cloudinary.uploader.destroy(image.publicId)
+    )
+  );
+}
+
 export async function listMessages(req, res) {
   const messages = await WorkspaceMessage.find({
     workspace: req.workspace._id
@@ -86,6 +94,7 @@ export async function createMessage(req, res) {
   }
 
   const uploadedImages = [];
+  let messageSaved = false;
 
   try {
     for (const file of files) {
@@ -121,18 +130,28 @@ export async function createMessage(req, res) {
       mentions: mentionedUsers.map(user => user._id)
     });
 
+    // From this point, the message and its attachments belong together.
+    messageSaved = true;
+
     const recipients = mentionedUsers.filter(
       user => String(user._id) !== String(req.user._id)
     );
 
     if (recipients.length) {
-      await createNotifications({
-        userIds: recipients.map(user => user._id),
-        workspaceId: req.workspace._id,
-        message: `${req.user.name || 'A teammate'} mentioned you in workspace chat.`,
-        link: '/collaboration',
-        excludeUserIds: [req.user._id]
-      });
+      try {
+        await createNotifications({
+          userIds: recipients.map(user => user._id),
+          workspaceId: req.workspace._id,
+          message: `${req.user.name || 'A teammate'} mentioned you in workspace chat.`,
+          link: '/collaboration',
+          excludeUserIds: [req.user._id]
+        });
+      } catch (notificationError) {
+        console.error(
+          'Chat notification failed:',
+          notificationError.message
+        );
+      }
     }
 
     const populatedMessage = await WorkspaceMessage.findOne({
@@ -143,19 +162,23 @@ export async function createMessage(req, res) {
       .populate('mentions', 'name email');
 
     return res.status(201).json({
-      message: populatedMessage
+      message: populatedMessage || message
     });
   } catch (error) {
-    await Promise.allSettled(
-      uploadedImages.map(image =>
-        cloudinary.uploader.destroy(image.publicId)
-      )
+    // Never delete images after the message has been saved.
+    if (!messageSaved) {
+      await deleteUploadedImages(uploadedImages);
+    }
+
+    console.error(
+      'Workspace message creation failed:',
+      error.message
     );
 
-    console.error('Workspace message creation failed:', error);
-
     return res.status(500).json({
-      message: 'Could not send your message. Please try again.'
+      message: messageSaved
+        ? 'Your message was saved, but could not be fully loaded. Refresh the conversation.'
+        : 'Could not send your message. Please try again.'
     });
   }
 }

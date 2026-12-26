@@ -24,15 +24,32 @@ import TaskModal from './components/tasks/TaskModal';
 import { api } from './services/api';
 import ProfilePage from './pages/workspace/ProfilePage';
 
+const VALID_PAGES = [
+  'Overview',
+  'Reports',
+  'Projects',
+  'Team',
+  'Collaboration',
+  'Approvals',
+  'Tasks',
+  'Issues',
+  'Milestones',
+  'Time logs',
+  'Timesheets',
+  'Profile',
+  'Settings',
+  'Notifications'
+];
+
 function AppInner() {
   const {
-  user,
-  loading,
-  signIn,
-  signUp,
-  reactivate,
-  signOut
-} = useAuth();
+    user,
+    loading,
+    signIn,
+    signUp,
+    reactivate,
+    signOut
+  } = useAuth();
 
   const [screen, setScreen] = useState(() =>
     window.location.pathname === '/reset-password'
@@ -41,7 +58,15 @@ function AppInner() {
   );
 
   const [authMode, setAuthMode] = useState('login');
-  const [page, setPage] = useState('Overview');
+
+  const [page, setPage] = useState(() => {
+    const savedPage = localStorage.getItem('tf_current_page');
+
+    return VALID_PAGES.includes(savedPage)
+      ? savedPage
+      : 'Overview';
+  });
+
   const [project, setProject] = useState(null);
   const [task, setTask] = useState(null);
   const [taskModal, setTaskModal] = useState(false);
@@ -49,6 +74,13 @@ function AppInner() {
   const [resourceModal, setResourceModal] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // Remember the currently selected workspace page.
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem('tf_current_page', page);
+    }
+  }, [page, user]);
 
   async function submitAuth(form) {
     setBusy(true);
@@ -61,25 +93,34 @@ function AppInner() {
         await signIn(form.email, form.password);
       }
 
-      setScreen('workspace');
+      localStorage.setItem('tf_current_page', 'Overview');
       setPage('Overview');
+      setProject(null);
+      setScreen('workspace');
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
   }
-  async function submitReactivation(form) {
-  setBusy(true);
 
-  try {
-    await reactivate(form.email, form.password);
-    setScreen('workspace');
-    setPage('Overview');
-  } finally {
-    setBusy(false);
+  async function submitReactivation(form) {
+    setBusy(true);
+    setError('');
+
+    try {
+      await reactivate(form.email, form.password);
+
+      localStorage.setItem('tf_current_page', 'Overview');
+      setPage('Overview');
+      setProject(null);
+      setScreen('workspace');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
-}
 
   function enterAuth(mode) {
     setAuthMode(mode);
@@ -89,7 +130,9 @@ function AppInner() {
 
   function leave() {
     signOut();
+    localStorage.removeItem('tf_current_page');
     setProject(null);
+    setPage('Overview');
     setScreen('marketing');
   }
 
@@ -141,7 +184,7 @@ function AppInner() {
     return <div className="loading-screen">Loading TaskFlow Pro…</div>;
   }
 
-  // 1. Forgot password screen
+  // Forgot password screen
   if (!user && screen === 'forgot-password') {
     return (
       <ForgotPasswordPage
@@ -154,7 +197,7 @@ function AppInner() {
     );
   }
 
-  // 2. Reset password screen
+  // Reset password screen
   if (!user && screen === 'reset-password') {
     return (
       <ResetPasswordPage
@@ -168,25 +211,25 @@ function AppInner() {
     );
   }
 
-  // 3. Existing login and signup screen
+  // Login and signup screen
   if (!user && screen === 'auth') {
     return (
       <AuthPage
-  mode={authMode}
-  onMode={mode => {
-    setAuthMode(mode);
-    setError('');
-  }}
-  onSubmit={submitAuth}
-  onReactivate={submitReactivation}
-  onBack={() => setScreen('marketing')}
-  onForgotPassword={() => {
-    setError('');
-    setScreen('forgot-password');
-  }}
-  error={error}
-  busy={busy}
-/>
+        mode={authMode}
+        onMode={mode => {
+          setAuthMode(mode);
+          setError('');
+        }}
+        onSubmit={submitAuth}
+        onReactivate={submitReactivation}
+        onBack={() => setScreen('marketing')}
+        onForgotPassword={() => {
+          setError('');
+          setScreen('forgot-password');
+        }}
+        error={error}
+        busy={busy}
+      />
     );
   }
 
@@ -279,9 +322,9 @@ function AppInner() {
     <WorkspaceLayout
       user={user}
       page={project ? project.name : page}
-      setPage={page => {
+      setPage={nextPage => {
         setProject(null);
-        setPage(page);
+        setPage(nextPage);
       }}
       onSignOut={leave}
       onCreateProject={() => setProjectModal(true)}

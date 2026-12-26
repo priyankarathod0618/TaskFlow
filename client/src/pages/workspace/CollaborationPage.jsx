@@ -8,8 +8,7 @@ import {
   AtSign,
   Activity,
   Paperclip,
-  X,
-  Image as ImageIcon
+  X
 } from 'lucide-react';
 
 import Avatar from '../../components/common/Avatar';
@@ -45,6 +44,7 @@ export default function CollaborationPage({ workspaceRole }) {
 
   const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const composerRef = useRef(null);
 
   const canPost = workspaceRole !== 'viewer';
 
@@ -122,6 +122,24 @@ export default function CollaborationPage({ workspaceRole }) {
     );
 
     setMentionQuery(null);
+    composerRef.current?.focus({ preventScroll: true });
+  }
+
+  function handleComposerKeyDown(event) {
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+
+      if (
+        !sending &&
+        (body.trim() || selectedFiles.length > 0)
+      ) {
+        event.currentTarget.form?.requestSubmit();
+      }
+    }
   }
 
   function handleFileSelection(event) {
@@ -196,11 +214,9 @@ export default function CollaborationPage({ workspaceRole }) {
         fileInputRef.current.value = '';
       }
 
+      // Restore the cursor without scrolling the page.
       requestAnimationFrame(() => {
-        messagesEndRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'end'
-        });
+        composerRef.current?.focus({ preventScroll: true });
       });
     } catch (e) {
       setError(e.message);
@@ -367,12 +383,19 @@ export default function CollaborationPage({ workspaceRole }) {
               )}
 
               <textarea
+                ref={composerRef}
                 value={body}
                 onChange={event => changeBody(event.target.value)}
+                onKeyDown={handleComposerKeyDown}
                 placeholder="Write a message… Type @ to mention a teammate."
                 rows="3"
                 maxLength="5000"
+                aria-label="Write a chat message"
               />
+
+              <small className="muted">
+                Press Enter to send · Shift + Enter for a new line
+              </small>
 
               {previews.length > 0 && (
                 <div className="chat-upload-previews">

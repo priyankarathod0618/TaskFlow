@@ -9,7 +9,11 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 
 import * as profile from '../controllers/profileController.js';
 import * as avatar from '../controllers/avatarController.js';
-import upload from '../middleware/upload.js';
+
+import upload, {
+  validateImageContent
+} from '../middleware/upload.js';
+
 import * as projects from '../controllers/projectController.js';
 import * as tasks from '../controllers/taskController.js';
 import * as resources from '../controllers/resourceController.js';
@@ -48,6 +52,7 @@ router.get(
 router.post(
   '/profile/avatar',
   upload.single('avatar'),
+  validateImageContent,
   avatar.uploadAvatar
 );
 
@@ -65,8 +70,10 @@ router.post(
   '/collaboration/messages',
   contributors,
   upload.array('attachments', 5),
+  validateImageContent,
   asyncHandler(collaboration.createMessage)
 );
+
 // Reports
 router.get('/reports', asyncHandler(reports.reports));
 
