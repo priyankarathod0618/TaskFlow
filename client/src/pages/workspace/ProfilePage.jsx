@@ -10,8 +10,21 @@ import {
   LoaderCircle,
   Camera,
   Upload,
-  X
+  X,
+  Clock3,
+  CheckCircle2,
+  History,
+  Briefcase,
+  MessageSquare,
+  ClipboardList
 } from 'lucide-react';
+
+function formatProfileDate(value, options = {}) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString(undefined, options);
+}
 
 const emptyProfile = {
   name: '',
@@ -41,6 +54,10 @@ export default function ProfilePage() {
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState('');
 
+  const [workHistory, setWorkHistory] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -66,15 +83,28 @@ export default function ProfilePage() {
         const data = await api('/profile/task-stats');
         setStats(data.stats);
       } catch (err) {
-        setStatsError(
-          err.message || 'Could not load task statistics.'
-        );
+        setStatsError(err.message || 'Could not load task statistics.');
       } finally {
         setStatsLoading(false);
       }
     }
 
     loadTaskStats();
+  }, []);
+
+  useEffect(() => {
+    async function loadWorkHistory() {
+      try {
+        const data = await api('/profile/work-history');
+        setWorkHistory(data.workHistory);
+      } catch (err) {
+        setHistoryError(err.message || 'Could not load your work history.');
+      } finally {
+        setHistoryLoading(false);
+      }
+    }
+
+    loadWorkHistory();
   }, []);
 
   useEffect(() => {
@@ -319,6 +349,207 @@ export default function ProfilePage() {
         ) : null}
       </section>
 
+      <section className="profile-history-section">
+        <div className="profile-section-heading">
+          <div>
+            <h2>Work history</h2>
+            <p>Your recorded effort and submitted timesheets in this workspace.</p>
+          </div>
+          <Briefcase size={20} />
+        </div>
+
+        {historyLoading ? (
+          <div className="profile-stats-message">
+            <LoaderCircle size={17} className="profile-spinner" />
+            Loading work history...
+          </div>
+        ) : historyError ? (
+          <div className="profile-alert error">{historyError}</div>
+        ) : workHistory ? (
+          <>
+            <div className="profile-work-summary">
+              <article>
+                <span>Total hours logged</span>
+                <strong>
+                  {Number(workHistory.summary?.totalHours || 0).toFixed(1)}h
+                </strong>
+              </article>
+              <article>
+                <span>Billable hours</span>
+                <strong>
+                  {Number(workHistory.summary?.billableHours || 0).toFixed(1)}h
+                </strong>
+              </article>
+              <article>
+                <span>Work records</span>
+                <strong>{workHistory.summary?.entryCount || 0}</strong>
+              </article>
+            </div>
+
+            <div className="profile-history-grid">
+              <section className="profile-history-card">
+                <div className="profile-history-title">
+                  <Clock3 size={17} />
+                  <h3>Recent work records</h3>
+                </div>
+
+                {workHistory.timeEntries?.length ? (
+                  <div className="profile-history-list">
+                    {workHistory.timeEntries.map(entry => (
+                      <article className="profile-history-item" key={entry._id}>
+                        <div className="profile-history-item-main">
+                          <strong>
+                            {entry.task?.title || entry.project?.name || 'Work logged'}
+                          </strong>
+                          <span>
+                            {entry.project?.name || 'Project'} · {formatProfileDate(entry.date)}
+                          </span>
+                          {entry.note && <p>{entry.note}</p>}
+                        </div>
+
+                        <div className="profile-history-item-value">
+                          <strong>{Number(entry.hours).toFixed(1)}h</strong>
+                          <span>{entry.billable ? 'Billable' : 'Non-billable'}</span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="profile-history-empty">
+                    No time entries recorded yet.
+                  </p>
+                )}
+              </section>
+
+              <section className="profile-history-card">
+                <div className="profile-history-title">
+                  <ClipboardList size={17} />
+                  <h3>Timesheet history</h3>
+                </div>
+
+                {workHistory.timesheets?.length ? (
+                  <div className="profile-history-list">
+                    {workHistory.timesheets.map(sheet => (
+                      <article className="profile-history-item" key={sheet._id}>
+                        <div className="profile-history-item-main">
+                          <strong>
+                            {formatProfileDate(sheet.weekStart)} – {formatProfileDate(sheet.weekEnd)}
+                          </strong>
+                          <span>
+                            {sheet.submittedAt
+                              ? `Submitted ${formatProfileDate(sheet.submittedAt)}`
+                              : 'Not submitted'}
+                          </span>
+                          {sheet.reviewNote && <p>{sheet.reviewNote}</p>}
+                        </div>
+
+                        <div className="profile-history-item-value">
+                          <strong>{Number(sheet.totalHours || 0).toFixed(1)}h</strong>
+                          <span className={`profile-timesheet-status ${String(sheet.status || 'Draft').toLowerCase()}`}>
+                            {sheet.status || 'Draft'}
+                          </span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="profile-history-empty">
+                    No timesheets submitted yet.
+                  </p>
+                )}
+              </section>
+            </div>
+          </>
+        ) : null}
+      </section>
+
+      <section className="profile-history-section">
+        <div className="profile-section-heading">
+          <div>
+            <h2>Activity & task history</h2>
+            <p>Tasks you created, updated, commented on, or worked on.</p>
+          </div>
+          <History size={20} />
+        </div>
+
+        {historyLoading ? (
+          <div className="profile-stats-message">
+            <LoaderCircle size={17} className="profile-spinner" />
+            Loading activity...
+          </div>
+        ) : workHistory?.activity?.length ? (
+          <div className="profile-activity-list">
+            {workHistory.activity.map(item => (
+              <article className="profile-activity-item" key={item.id}>
+                <div className="profile-activity-icon">
+                  {item.type === 'comment'
+                    ? <MessageSquare size={16} />
+                    : item.type === 'time_logged'
+                      ? <Clock3 size={16} />
+                      : item.type === 'task_created'
+                        ? <ClipboardList size={16} />
+                        : <CheckCircle2 size={16} />}
+                </div>
+
+                <div className="profile-activity-content">
+                  <strong>{item.title}</strong>
+                  <p>{item.detail}</p>
+                  <span>
+                    {item.project || 'Workspace'} · {formatProfileDate(item.date, {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric'
+                    })}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : !historyLoading && !historyError ? (
+          <p className="profile-history-empty">
+            No activity to show yet. Your task and work activity will appear here.
+          </p>
+        ) : null}
+      </section>
+
+      <section className="profile-history-section">
+        <div className="profile-section-heading">
+          <div>
+            <h2>My tasks</h2>
+            <p>Recent tasks you've been involved in.</p>
+          </div>
+          <CheckCircle2 size={20} />
+        </div>
+
+        {historyLoading ? (
+          <div className="profile-stats-message">
+            <LoaderCircle size={17} className="profile-spinner" />
+            Loading tasks...
+          </div>
+        ) : workHistory?.tasks?.length ? (
+          <div className="profile-task-history-list">
+            {workHistory.tasks.map(task => (
+              <article className="profile-task-history-item" key={task._id}>
+                <div>
+                  <strong>{task.title}</strong>
+                  <span>
+                    {task.project?.name || 'Project'} · Updated {formatProfileDate(task.updatedAt)}
+                  </span>
+                </div>
+
+                <span className={`profile-task-status ${String(task.status).toLowerCase().replaceAll(' ', '-')}`}>
+                  {task.status}
+                </span>
+              </article>
+            ))}
+          </div>
+        ) : !historyLoading && !historyError ? (
+          <p className="profile-history-empty">
+            No tasks found for your account in this workspace.
+          </p>
+        ) : null}
+      </section>
+
       <div className="profile-layout">
         <section className="profile-card profile-identity">
           <div className="profile-cover" />
@@ -403,10 +634,7 @@ export default function ProfilePage() {
                       disabled={uploading}
                     >
                       {uploading ? (
-                        <LoaderCircle
-                          size={15}
-                          className="profile-spinner"
-                        />
+                        <LoaderCircle size={15} className="profile-spinner" />
                       ) : (
                         <Upload size={15} />
                       )}
