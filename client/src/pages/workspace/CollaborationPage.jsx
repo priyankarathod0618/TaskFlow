@@ -1,9 +1,29 @@
 
-import { useEffect, useMemo, useState } from 'react';
-import { MessageSquare, Send, Users, RefreshCw, AtSign, Activity } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  MessageSquare,
+  Send,
+  Users,
+  RefreshCw,
+  AtSign,
+  Activity,
+  Paperclip,
+  X,
+  Image as ImageIcon
+} from 'lucide-react';
+
 import Avatar from '../../components/common/Avatar';
 import { api } from '../../services/api';
 import { shortDate } from '../../utils/format';
+
+const MAX_FILES = 5;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+];
 
 function getMentionQuery(value) {
   const match = value.match(/(?:^|\s)@([^\s@]*)$/);
@@ -15,12 +35,31 @@ export default function CollaborationPage({ workspaceRole }) {
   const [activities, setActivities] = useState([]);
   const [members, setMembers] = useState([]);
   const [body, setBody] = useState('');
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [previews, setPreviews] = useState([]);
   const [mentionQuery, setMentionQuery] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+
+  const fileInputRef = useRef(null);
+  const messagesEndRef = useRef(null);
+
   const canPost = workspaceRole !== 'viewer';
+
+  useEffect(() => {
+    const nextPreviews = selectedFiles.map(file => ({
+      file,
+      url: URL.createObjectURL(file)
+    }));
+
+    setPreviews(nextPreviews);
+
+    return () => {
+      nextPreviews.forEach(item => URL.revokeObjectURL(item.url));
+    };
+  }, [selectedFiles]);
 
   async function loadConversation(showLoading = false) {
     if (showLoading) setLoading(true);
@@ -47,6 +86,7 @@ export default function CollaborationPage({ workspaceRole }) {
 
   useEffect(() => {
     loadConversation(true);
+
     const interval = window.setInterval(() => {
       loadConversation(false);
     }, 15000);
@@ -61,7 +101,9 @@ export default function CollaborationPage({ workspaceRole }) {
       .filter(member => {
         const name = (member.name || '').toLowerCase();
         const email = (member.email || '').toLowerCase();
-        return name.includes(mentionQuery) || email.includes(mentionQuery);
+
+        return name.includes(mentionQuery) ||
+          email.includes(mentionQuery);
       })
       .slice(0, 6);
   }, [members, mentionQuery]);
@@ -78,25 +120,88 @@ export default function CollaborationPage({ workspaceRole }) {
         return `${prefix}@${member.email} `;
       })
     );
+
     setMentionQuery(null);
   }
 
-  async function sendMessage(e) {
-    e.preventDefault();
-    if (!body.trim() || sending) return;
+  function handleFileSelection(event) {
+    const incoming = Array.from(event.target.files || []);
+    event.target.value = '';
+
+    if (!incoming.length) return;
+
+    const validFiles = [];
+
+    for (const file of incoming) {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        setError(`${file.name}: Only JPG, PNG and WebP images are allowed.`);
+        continue;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        setError(`${file.name}: Image must be smaller than 5 MB.`);
+        continue;
+      }
+
+      validFiles.push(file);
+    }
+
+    setSelectedFiles(current => {
+      const remaining = MAX_FILES - current.length;
+
+      if (validFiles.length > remaining) {
+        setError(`You can attach a maximum of ${MAX_FILES} images.`);
+      }
+
+      return [...current, ...validFiles.slice(0, remaining)];
+    });
+  }
+
+  function removeSelectedFile(index) {
+    setSelectedFiles(current =>
+      current.filter((_, fileIndex) => fileIndex !== index)
+    );
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+
+    if ((!body.trim() && selectedFiles.length === 0) || sending) {
+      return;
+    }
 
     setSending(true);
     setError('');
 
     try {
+      const formData = new FormData();
+
+      formData.append('body', body.trim());
+
+      selectedFiles.forEach(file => {
+        formData.append('attachments', file);
+      });
+
       const data = await api('/collaboration/messages', {
         method: 'POST',
-        body: JSON.stringify({ body: body.trim() })
+        body: formData
       });
 
       setMessages(current => [...current, data.message]);
       setBody('');
+      setSelectedFiles([]);
       setMentionQuery(null);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+
+      requestAnimationFrame(() => {
+        messagesEndRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'end'
+        });
+      });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -110,49 +215,111 @@ export default function CollaborationPage({ workspaceRole }) {
         <div>
           <p className="eyebrow">TEAM DISCUSSION</p>
           <h1>Collaboration</h1>
-          <p className="muted">Share updates, ask questions and keep your workspace conversation in one place.</p>
+          <p className="muted">
+            Share updates, ask questions and keep your workspace
+            conversation in one place.
+          </p>
         </div>
+
         <button
           className="btn btn-ghost"
           type="button"
           onClick={() => loadConversation(false)}
           disabled={refreshing}
         >
-          <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
+          <RefreshCw
+            size={15}
+            className={refreshing ? 'spin' : ''}
+          />
           Refresh
         </button>
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && (
+        <div className="error-banner">
+          {error}
+          <button
+            type="button"
+            onClick={() => setError('')}
+            aria-label="Dismiss error"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       <div className="collaboration-grid">
         <section className="panel collaboration-chat">
           <div className="collaboration-panel-head">
-            <div className="collaboration-panel-icon"><MessageSquare size={18} /></div>
+            <div className="collaboration-panel-icon">
+              <MessageSquare size={18} />
+            </div>
+
             <div>
               <h2>Workspace chat</h2>
-              <p>{members.length} workspace members · refreshes every 15 seconds</p>
+              <p>
+                {members.length} workspace members · refreshes every
+                15 seconds
+              </p>
             </div>
-            <span className="collaboration-live"><i /> Shared</span>
+
+            <span className="collaboration-live">
+              <i /> Shared
+            </span>
           </div>
 
           <div className="collaboration-messages">
             {loading ? (
-              <div className="empty-state">Loading conversation…</div>
+              <div className="empty-state">
+                Loading conversation…
+              </div>
             ) : messages.length ? (
               messages.map(message => (
                 <article className="chat-message" key={message._id}>
-                  <Avatar name={message.author?.name || 'Team member'} />
+                  <Avatar
+                    name={message.author?.name || 'Team member'}
+                  />
+
                   <div className="chat-message-content">
                     <div className="chat-message-meta">
-                      <b>{message.author?.name || 'Team member'}</b>
-                      <span>{new Date(message.createdAt).toLocaleString()}</span>
+                      <b>
+                        {message.author?.name || 'Team member'}
+                      </b>
+
+                      <span>
+                        {new Date(message.createdAt).toLocaleString()}
+                      </span>
                     </div>
-                    <p>{message.body}</p>
+
+                    {message.body && <p>{message.body}</p>}
+
+                    {message.attachments?.length > 0 && (
+                      <div className="chat-attachment-grid">
+                        {message.attachments.map(attachment => (
+                          <a
+                            className="chat-attachment"
+                            key={attachment._id || attachment.publicId}
+                            href={attachment.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Open ${attachment.name}`}
+                          >
+                            <img
+                              src={attachment.url}
+                              alt={attachment.name || 'Chat attachment'}
+                              loading="lazy"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
                     {message.mentions?.length > 0 && (
                       <div className="chat-mentions">
                         <AtSign size={12} />
-                        {message.mentions.map(person => person.name).join(', ')}
+                        {message.mentions
+                          .map(person => person.name)
+                          .join(', ')}
                       </div>
                     )}
                   </div>
@@ -162,16 +329,26 @@ export default function CollaborationPage({ workspaceRole }) {
               <div className="empty-state">
                 <MessageSquare size={28} />
                 <b>Start the conversation</b>
-                <p>Post the first message for your workspace.</p>
+                <p>
+                  Post the first message for your workspace.
+                </p>
               </div>
             )}
+
+            <div ref={messagesEndRef} />
           </div>
 
           {canPost ? (
-            <form className="collaboration-composer" onSubmit={sendMessage}>
+            <form
+              className="collaboration-composer"
+              onSubmit={sendMessage}
+            >
               {mentionCandidates.length > 0 && (
                 <div className="mention-suggestions">
-                  <span className="mention-suggestions-label">Mention a teammate</span>
+                  <span className="mention-suggestions-label">
+                    Mention a teammate
+                  </span>
+
                   {mentionCandidates.map(member => (
                     <button
                       type="button"
@@ -179,6 +356,7 @@ export default function CollaborationPage({ workspaceRole }) {
                       onClick={() => insertMention(member)}
                     >
                       <Avatar name={member.name} size="sm" />
+
                       <span>
                         <b>{member.name}</b>
                         <small>{member.email}</small>
@@ -190,16 +368,69 @@ export default function CollaborationPage({ workspaceRole }) {
 
               <textarea
                 value={body}
-                onChange={e => changeBody(e.target.value)}
+                onChange={event => changeBody(event.target.value)}
                 placeholder="Write a message… Type @ to mention a teammate."
                 rows="3"
                 maxLength="5000"
-                required
+              />
+
+              {previews.length > 0 && (
+                <div className="chat-upload-previews">
+                  {previews.map((item, index) => (
+                    <div
+                      className="chat-upload-preview"
+                      key={`${item.file.name}-${index}`}
+                    >
+                      <img src={item.url} alt={item.file.name} />
+
+                      <button
+                        type="button"
+                        onClick={() => removeSelectedFile(index)}
+                        aria-label={`Remove ${item.file.name}`}
+                      >
+                        <X size={13} />
+                      </button>
+
+                      <small>{item.file.name}</small>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <input
+                ref={fileInputRef}
+                className="chat-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={handleFileSelection}
               />
 
               <div className="collaboration-composer-footer">
-                <small>Use @ and choose a teammate to notify them.</small>
-                <button className="btn btn-primary" disabled={sending || !body.trim()}>
+                <div className="chat-composer-tools">
+                  <button
+                    type="button"
+                    className="chat-attach-button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={sending || selectedFiles.length >= MAX_FILES}
+                  >
+                    <Paperclip size={15} />
+                    Attach images
+                  </button>
+
+                  <small>
+                    {selectedFiles.length}/{MAX_FILES} · Max 5 MB each
+                  </small>
+                </div>
+
+                <button
+                  className="btn btn-primary"
+                  type="submit"
+                  disabled={
+                    sending ||
+                    (!body.trim() && selectedFiles.length === 0)
+                  }
+                >
                   <Send size={15} />
                   {sending ? 'Sending…' : 'Send message'}
                 </button>
@@ -214,7 +445,10 @@ export default function CollaborationPage({ workspaceRole }) {
 
         <aside className="panel collaboration-sidebar">
           <div className="collaboration-panel-head">
-            <div className="collaboration-panel-icon"><Users size={18} /></div>
+            <div className="collaboration-panel-icon">
+              <Users size={18} />
+            </div>
+
             <div>
               <h2>Workspace members</h2>
               <p>{members.length} people in this workspace</p>
@@ -225,10 +459,12 @@ export default function CollaborationPage({ workspaceRole }) {
             {members.map(member => (
               <div className="collaboration-member" key={member._id}>
                 <Avatar name={member.name} />
+
                 <span>
                   <b>{member.name}</b>
                   <small>{member.email}</small>
                 </span>
+
                 <em>{member.role}</em>
               </div>
             ))}
@@ -238,7 +474,10 @@ export default function CollaborationPage({ workspaceRole }) {
 
       <section className="panel collaboration-activity">
         <div className="collaboration-panel-head">
-          <div className="collaboration-panel-icon"><Activity size={18} /></div>
+          <div className="collaboration-panel-icon">
+            <Activity size={18} />
+          </div>
+
           <div>
             <h2>Recent task activity</h2>
             <p>Comments and updates from across your workspace</p>
@@ -253,9 +492,11 @@ export default function CollaborationPage({ workspaceRole }) {
                 key={`${item.taskId}-${item.createdAt}-${index}`}
               >
                 <span className="activity-dot" />
+
                 <div>
                   <b>{item.actor}</b>
                   <p>{item.message}</p>
+
                   <small>
                     {item.taskTitle}
                     {item.project ? ` · ${item.project}` : ''}

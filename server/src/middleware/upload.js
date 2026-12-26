@@ -1,3 +1,4 @@
+
 import multer from 'multer';
 
 const allowedTypes = [
@@ -9,11 +10,16 @@ const allowedTypes = [
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024
+    fileSize: 5 * 1024 * 1024,
+    files: 5
   },
   fileFilter: (req, file, cb) => {
     if (!allowedTypes.includes(file.mimetype)) {
-      return cb(new Error('Only JPG, PNG, and WebP images are allowed.'));
+      const error = new Error(
+        'Only JPG, PNG, and WebP images are allowed.'
+      );
+      error.status = 400;
+      return cb(error);
     }
 
     cb(null, true);

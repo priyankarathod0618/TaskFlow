@@ -64,9 +64,9 @@ router.get(
 router.post(
   '/collaboration/messages',
   contributors,
+  upload.array('attachments', 5),
   asyncHandler(collaboration.createMessage)
 );
-
 // Reports
 router.get('/reports', asyncHandler(reports.reports));
 

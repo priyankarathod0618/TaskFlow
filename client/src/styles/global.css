@@ -1253,3 +1253,152 @@
     gap: 10px;
   }
 }
+
+/* Chat image attachments */
+
+.chat-file-input {
+  display: none;
+}
+
+.chat-composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chat-composer-tools small {
+  color: #929db0;
+  font-size: 10px;
+}
+
+.chat-attach-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid #e1e6ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #52627a;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.chat-attach-button:hover:not(:disabled) {
+  border-color: #8d87e9;
+  color: #655bd2;
+  background: #f7f6ff;
+}
+
+.chat-attach-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.chat-upload-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 0 4px;
+}
+
+.chat-upload-preview {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border: 1px solid #e1e6ef;
+  border-radius: 10px;
+  background: #f5f6fa;
+}
+
+.chat-upload-preview img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.chat-upload-preview > button {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e55353;
+  color: #fff;
+  cursor: pointer;
+}
+
+.chat-upload-preview small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  padding: 12px 4px 4px;
+  border-radius: 0 0 9px 9px;
+  background: linear-gradient(transparent, #172033b8);
+  color: #fff;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-attachment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 180px));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.chat-attachment {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border: 1px solid #e5e9f1;
+  border-radius: 10px;
+  background: #f3f5f9;
+}
+
+.chat-attachment img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .2s ease;
+}
+
+.chat-attachment:hover img {
+  transform: scale(1.04);
+}
+
+.chat-mentions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .chat-attachment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chat-upload-preview {
+    width: 76px;
+    height: 76px;
+  }
+
+  .chat-composer-tools {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}

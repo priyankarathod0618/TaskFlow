@@ -1,4 +1,30 @@
+
 import mongoose from 'mongoose';
+
+const attachmentSchema = new mongoose.Schema({
+  url: {
+    type: String,
+    required: true
+  },
+  publicId: {
+    type: String,
+    required: true
+  },
+  name: {
+    type: String,
+    required: true,
+    maxlength: 255
+  },
+  mimeType: {
+    type: String,
+    required: true
+  },
+  size: {
+    type: Number,
+    required: true,
+    min: 1
+  }
+}, { _id: true });
 
 const workspaceMessageSchema = new mongoose.Schema({
   workspace: {
@@ -14,9 +40,13 @@ const workspaceMessageSchema = new mongoose.Schema({
   },
   body: {
     type: String,
-    required: true,
     trim: true,
-    maxlength: 5000
+    maxlength: 5000,
+    default: ''
+  },
+  attachments: {
+    type: [attachmentSchema],
+    default: []
   },
   mentions: [{
     type: mongoose.Schema.Types.ObjectId,
