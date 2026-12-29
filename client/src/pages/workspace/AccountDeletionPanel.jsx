@@ -1,7 +1,46 @@
 
 import { useState } from 'react';
-import { AlertTriangle, PauseCircle, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  PauseCircle,
+  Trash2,
+  Eye,
+  EyeOff
+} from 'lucide-react';
 import { api } from '../../services/api';
+
+function PasswordField({
+  label,
+  value,
+  onChange,
+  visible,
+  onToggle,
+  autoComplete = 'current-password'
+}) {
+  return (
+    <label className="account-password-field">
+      <span>{label}</span>
+      <div className="account-password-input-wrap">
+        <input
+          type={visible ? 'text' : 'password'}
+          value={value}
+          onChange={onChange}
+          autoComplete={autoComplete}
+          required
+        />
+        <button
+          type="button"
+          className="account-password-toggle"
+          onClick={onToggle}
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          title={visible ? 'Hide password' : 'Show password'}
+        >
+          {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+        </button>
+      </div>
+    </label>
+  );
+}
 
 export default function AccountDeletionPanel() {
   const [deactivatePassword, setDeactivatePassword] = useState('');
@@ -9,6 +48,11 @@ export default function AccountDeletionPanel() {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirmPassword, setDeleteConfirmPassword] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
+
+  const [showDeactivatePassword, setShowDeactivatePassword] = useState(false);
+  const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const [deactivateError, setDeactivateError] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -33,9 +77,7 @@ export default function AccountDeletionPanel() {
 
     if (!window.confirm(
       'Your account will be temporarily deactivated. You can reactivate it later by signing in again. Continue?'
-    )) {
-      return;
-    }
+    )) return;
 
     setDeactivating(true);
 
@@ -72,9 +114,7 @@ export default function AccountDeletionPanel() {
 
     if (!window.confirm(
       'This action is permanent and cannot be undone. Are you absolutely sure you want to delete your TaskFlow account?'
-    )) {
-      return;
-    }
+    )) return;
 
     setDeleting(true);
 
@@ -97,113 +137,114 @@ export default function AccountDeletionPanel() {
   }
 
   return (
-    <>
-      <section className="account-security-panel account-danger-panel">
+    <div className="account-danger-settings">
+
+      <section className="account-security-panel account-danger-panel account-deactivate-card">
         <div className="account-security-heading">
           <div className="account-security-icon">
-            <PauseCircle size={20} />
+            <PauseCircle size={19} />
           </div>
           <div>
             <h2>Deactivate account</h2>
-            <p>Temporarily disable your TaskFlow account.</p>
+            <p>Take a temporary break from TaskFlow.</p>
           </div>
         </div>
 
-        <p className="account-danger-warning">
-          Your account will become inaccessible and your existing data
-          will be preserved. You can reactivate your account later
-          using your email and password.
-        </p>
+        <div className="account-danger-warning">
+          <AlertTriangle size={17} />
+          <p>
+            Your account will become inaccessible, but your existing data
+            will be preserved. You can reactivate it later by signing in again.
+          </p>
+        </div>
 
         <form className="account-password-form" onSubmit={handleDeactivate}>
-          <label className="account-password-field">
-            <span>Current password</span>
-            <input
-              type="password"
+          <div className="account-password-grid">
+            <PasswordField
+              label="Current password"
               value={deactivatePassword}
-              onChange={event => setDeactivatePassword(event.target.value)}
-              autoComplete="current-password"
-              required
+              onChange={e => setDeactivatePassword(e.target.value)}
+              visible={showDeactivatePassword}
+              onToggle={() => setShowDeactivatePassword(v => !v)}
             />
-          </label>
 
-          <label className="account-password-field">
-            <span>Confirm password</span>
-            <input
-              type="password"
+            <PasswordField
+              label="Confirm password"
               value={deactivateConfirm}
-              onChange={event => setDeactivateConfirm(event.target.value)}
-              autoComplete="current-password"
-              required
+              onChange={e => setDeactivateConfirm(e.target.value)}
+              visible={showDeactivateConfirm}
+              onToggle={() => setShowDeactivateConfirm(v => !v)}
             />
-          </label>
+          </div>
 
           {deactivateError && (
             <p className="account-settings-error">{deactivateError}</p>
           )}
 
-          <button
-            type="submit"
-            className="account-danger-button"
-            disabled={
-              deactivating ||
-              !deactivatePassword ||
-              !deactivateConfirm ||
-              deactivatePassword !== deactivateConfirm
-            }
-          >
-            {deactivating ? 'Deactivating...' : 'Deactivate account'}
-          </button>
+          <div className="account-danger-actions">
+            <button
+              type="submit"
+              className="account-danger-button account-deactivate-button"
+              disabled={
+                deactivating ||
+                !deactivatePassword ||
+                !deactivateConfirm ||
+                deactivatePassword !== deactivateConfirm
+              }
+            >
+              {deactivating ? 'Deactivating...' : 'Deactivate account'}
+            </button>
+          </div>
         </form>
       </section>
 
-      <section className="account-security-panel account-danger-panel">
+      <section className="account-security-panel account-danger-panel account-delete-card">
         <div className="account-security-heading">
-          <div className="account-security-icon">
-            <Trash2 size={20} />
+          <div className="account-security-icon account-delete-icon">
+            <Trash2 size={19} />
           </div>
           <div>
-            <h2>Delete account</h2>
-            <p>Permanently delete your TaskFlow account.</p>
+            <h2>Delete account permanently</h2>
+            <p>Remove your TaskFlow account and personal data.</p>
           </div>
         </div>
 
-        <p className="account-danger-warning">
-          This action cannot be undone. Your personal account and personal
-          workspace data will be deleted. Shared workspace data will be
-          retained. If you own a workspace with other members, transfer
-          ownership first.
-        </p>
+        <div className="account-danger-warning account-delete-warning">
+          <AlertTriangle size={17} />
+          <p>
+            This action cannot be undone. Your personal account and personal
+            workspace data will be deleted. Shared workspace data will be
+            retained. If you own a workspace with other members, transfer
+            ownership first.
+          </p>
+        </div>
 
         <form className="account-password-form" onSubmit={handleDelete}>
-          <label className="account-password-field">
-            <span>Current password</span>
-            <input
-              type="password"
+          <div className="account-password-grid">
+            <PasswordField
+              label="Current password"
               value={deletePassword}
-              onChange={event => setDeletePassword(event.target.value)}
-              autoComplete="current-password"
-              required
+              onChange={e => setDeletePassword(e.target.value)}
+              visible={showDeletePassword}
+              onToggle={() => setShowDeletePassword(v => !v)}
             />
-          </label>
 
-          <label className="account-password-field">
-            <span>Confirm password</span>
-            <input
-              type="password"
+            <PasswordField
+              label="Confirm password"
               value={deleteConfirmPassword}
-              onChange={event => setDeleteConfirmPassword(event.target.value)}
-              autoComplete="current-password"
-              required
+              onChange={e => setDeleteConfirmPassword(e.target.value)}
+              visible={showDeleteConfirm}
+              onToggle={() => setShowDeleteConfirm(v => !v)}
             />
-          </label>
+          </div>
 
-          <label className="account-password-field">
+          <label className="account-password-field account-delete-confirm-field">
             <span>Type DELETE to confirm</span>
             <input
               value={deleteConfirmation}
-              onChange={event => setDeleteConfirmation(event.target.value)}
+              onChange={e => setDeleteConfirmation(e.target.value)}
               autoComplete="off"
+              placeholder="DELETE"
               required
             />
           </label>
@@ -212,21 +253,23 @@ export default function AccountDeletionPanel() {
             <p className="account-settings-error">{deleteError}</p>
           )}
 
-          <button
-            type="submit"
-            className="account-danger-button"
-            disabled={
-              deleting ||
-              !deletePassword ||
-              !deleteConfirmPassword ||
-              deletePassword !== deleteConfirmPassword ||
-              deleteConfirmation !== 'DELETE'
-            }
-          >
-            {deleting ? 'Deleting account...' : 'Permanently delete account'}
-          </button>
+          <div className="account-danger-actions">
+            <button
+              type="submit"
+              className="account-danger-button account-permanent-delete-button"
+              disabled={
+                deleting ||
+                !deletePassword ||
+                !deleteConfirmPassword ||
+                deletePassword !== deleteConfirmPassword ||
+                deleteConfirmation !== 'DELETE'
+              }
+            >
+              {deleting ? 'Deleting account...' : 'Permanently delete account'}
+            </button>
+          </div>
         </form>
       </section>
-    </>
+    </div>
   );
 }
