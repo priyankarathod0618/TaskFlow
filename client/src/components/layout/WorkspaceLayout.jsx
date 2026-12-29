@@ -1,11 +1,13 @@
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../services/api';
 import {
   BarChart3,
   CalendarDays,
   CheckSquare,
   ChevronRight,
+  ChevronDown,
+  Check,
   Clock3,
   FileCheck2,
   Flag,
@@ -66,6 +68,8 @@ export default function WorkspaceLayout({
     localStorage.getItem('tf_workspace_id') || ''
   );
   const [workspaceError, setWorkspaceError] = useState('');
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const workspaceMenuRef = useRef(null);
 
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -115,6 +119,25 @@ export default function WorkspaceLayout({
   }, []);
 
   useEffect(() => {
+    function handleOutsideClick(event) {
+      if (workspaceMenuRef.current && !workspaceMenuRef.current.contains(event.target)) {
+        setWorkspaceMenuOpen(false);
+      }
+    }
+
+    function handleEscape(event) {
+      if (event.key === 'Escape') setWorkspaceMenuOpen(false);
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  useEffect(() => {
     refreshUnreadCount();
 
     const interval = window.setInterval(
@@ -135,6 +158,7 @@ export default function WorkspaceLayout({
   }, [active]);
 
   async function createWorkspace() {
+    setWorkspaceMenuOpen(false);
     const name = window.prompt('Name your new workspace');
 
     if (!name?.trim()) return;
@@ -205,6 +229,7 @@ export default function WorkspaceLayout({
   }
 
   function switchWorkspace(id) {
+    setWorkspaceMenuOpen(false);
     localStorage.setItem('tf_workspace_id', id);
     setActive(id);
     window.location.reload();
@@ -289,41 +314,73 @@ export default function WorkspaceLayout({
 </button>
         </div>
 
-        <div className="workspace-switch">
-          <span className="workspace-avatar">
-            {(current?.name || 'W').slice(0, 1).toUpperCase()}
-          </span>
+        <div
+          className={`workspace-menu-wrapper ${collapsed ? 'workspace-menu-collapsed' : ''}`}
+          ref={workspaceMenuRef}
+        >
+          <button
+            type="button"
+            className="workspace-switch"
+            onClick={() => setWorkspaceMenuOpen(open => !open)}
+            aria-expanded={workspaceMenuOpen}
+            aria-label="Open workspace switcher"
+            title="Switch workspace"
+          >
+            <span className="workspace-avatar">
+              {(current?.name || 'W').slice(0, 1).toUpperCase()}
+            </span>
+            {!collapsed && (
+              <>
+                <span className="workspace-switch-select">
+                  <strong>{current?.name || 'Select workspace'}</strong>
+                  <small>
+                    {current?.role === 'owner' ? 'Workspace owner' : current?.role === 'admin' ? 'Workspace admin' : 'Workspace member'}
+                  </small>
+                </span>
+                <ChevronDown size={17} className={`workspace-chevron ${workspaceMenuOpen ? 'open' : ''}`} />
+              </>
+            )}
+          </button>
 
-          {!collapsed && (
-            <>
-              <span className="workspace-switch-select">
-                <select
-                  aria-label="Select workspace"
-                  value={current?.id || ''}
-                  onChange={e =>
-                    switchWorkspace(e.target.value)
-                  }
-                >
-                  {workspaces.map(w => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} · {w.role}
-                    </option>
-                  ))}
-                </select>
-
-                <small>
-                  {current?.role || 'Workspace'}
-                </small>
-              </span>
-
-              <button
-                className="icon-btn"
-                title="Create workspace"
-                onClick={createWorkspace}
-              >
-                <Plus size={15} />
-              </button>
-            </>
+          {workspaceMenuOpen && (
+            <div className="workspace-dropdown" role="menu" aria-label="Your workspaces">
+              <div className="workspace-dropdown-heading">
+                <strong>Your workspaces</strong>
+                <small>Switch between your teams</small>
+              </div>
+              <div className="workspace-dropdown-list">
+                {workspaces.map(workspace => {
+                  const isCurrent = workspace.id === active;
+                  return (
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isCurrent}
+                      key={workspace.id}
+                      className={`workspace-option ${isCurrent ? 'selected' : ''}`}
+                      onClick={() => {
+                        if (isCurrent) setWorkspaceMenuOpen(false);
+                        else switchWorkspace(workspace.id);
+                      }}
+                    >
+                      <span className="workspace-option-avatar">{(workspace.name || 'W').slice(0, 1).toUpperCase()}</span>
+                      <span className="workspace-option-info">
+                        <strong>{workspace.name}</strong>
+                        <small>{workspace.role === 'owner' ? 'Owner' : workspace.role === 'admin' ? 'Admin' : 'Member'}{isCurrent ? ' · Current' : ''}</small>
+                      </span>
+                      {isCurrent && <Check size={17} className="workspace-option-check" />}
+                    </button>
+                  );
+                })}
+                {workspaces.length === 0 && <p className="workspace-empty">No workspaces available.</p>}
+              </div>
+              <div className="workspace-dropdown-footer">
+                <button type="button" onClick={createWorkspace}>
+                  <Plus size={17} />
+                  <span>Create new workspace</span>
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
